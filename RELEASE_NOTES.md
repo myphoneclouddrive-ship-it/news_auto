@@ -1,3 +1,7 @@
+## গেস্ট Gemini উত্তরের নিচের আইকন-লেখা ও ডিসক্লেইমার বাদ
+- লিংক দিয়ে "AI দিয়ে নতুন করে লিখুন" (ধাপ-১, WebView-তে Gemini) দিলে খবরের নিচে `content_copy`, `more_horiz` আর "Gemini is AI and can make mistakes." থেকে যেত। এগুলো Gemini পেজের অ্যাকশন-বাটনের আইকনের নাম ও ফুটার লেখা, innerText-এ লেখা হয়ে আসে।
+- `GuestChat.cleanTail` এখন আন্ডারস্কোর-ওয়ালা আইকন-নামের লাইন (content_copy, more_horiz, thumb_up ইত্যাদি), শেষের এক-শব্দের আইকন-ব্লক (share, edit ইত্যাদি) আর Gemini/ChatGPT "make mistakes" ডিসক্লেইমার লাইন বাদ দেয়; JS ফলব্যাক পথেও (fbText) একই চিহ্নে কাটে।
+
 ## নতুন: অ্যাডমিন অ্যাপ আলাদা key-তে সাইন
 
 - অ্যাডমিন অ্যাপ (SMS অনুমতিসহ) এখন আলাদা `admin.keystore` দিয়ে সাইন হয়, যাতে ইউজার অ্যাপের key-এর সুনাম Play Protect-এ নষ্ট না হয়। GitHub Secrets-এ `ADMIN_KEYSTORE_BASE64`, `ADMIN_KEYSTORE_PASSWORD`, `ADMIN_KEY_ALIAS`, `ADMIN_KEY_PASSWORD` দিতে হবে। না দিলে আগের মতো একই key চলবে।

@@ -119,7 +119,7 @@ private const val RUNNER_JS = """
     if (!last) return '';
     var i = t.lastIndexOf(last); if (i < 0) return '';
     var r = t.slice(i + last.length);
-    ['Log in for more','Sign up for free','ChatGPT is AI','Get smarter responses','Stay logged out','Sign in to connect','Sign in','Gemini can make mistakes'].forEach(function(m){
+    ['Log in for more','Sign up for free','ChatGPT is AI','Get smarter responses','Stay logged out','Sign in to connect','Sign in','content_copy','more_horiz','more_vert','thumb_up','thumb_down','Gemini is AI','can make mistakes','Gemini can make mistakes'].forEach(function(m){
       var k = r.toLowerCase().indexOf(m.toLowerCase()); if (k >= 0) r = r.slice(0, k);
     });
     return r.trim();
@@ -310,12 +310,34 @@ private fun clearSiteData(s: GuestSite, w: WebView?) {
     runCatching { w?.clearCache(true); w?.clearFormData(); w?.clearHistory() }
 }
 
-/** গেস্ট ChatGPT/Gemini পেজের নিচের বাড়তি লেখা (লগইন অনুরোধ ইত্যাদি) কেটে ফেলে */
+/** গেস্ট ChatGPT/Gemini পেজের নিচের বাড়তি লেখা (লগইন অনুরোধ ইত্যাদি) কেটে ফেলে।
+ *  Gemini উত্তরের নিচের অ্যাকশন-বাটনের আইকন innerText-এ লেখা হয়ে আসে ("content_copy", "more_horiz" ইত্যাদি
+ *  Material আইকনের নাম) আর শেষে থাকে "Gemini is AI and can make mistakes." — দুটোই বাদ যায়।
+ *  আন্ডারস্কোর-ওয়ালা আইকনের নাম বাংলা খবরের লেখায় থাকে না, তাই যেকোনো জায়গায় একা লাইন হলে বাদ;
+ *  এক-শব্দের আইকন (share, edit ইত্যাদি) শুধু লেখার একদম শেষের ব্লকে থাকলে বাদ, যাতে আসল লেখা না কাটে। */
 private fun cleanTail(t: String): String {
-    val marks = listOf("Log in for more", "Sign up for free", "ChatGPT is AI", "Get smarter responses", "Stay logged out", "Sign in to connect", "Sign in", "Gemini can make mistakes")
-    var cut = t.length
-    for (m in marks) { val i = t.indexOf(m, ignoreCase = true); if (i in 0 until cut) cut = i }
-    return t.substring(0, cut).trim()
+    val iconLines = setOf(
+        "content_copy", "content_paste", "content_cut", "more_horiz", "more_vert",
+        "thumb_up", "thumb_down", "volume_up", "volume_off", "arrow_upward", "arrow_downward",
+        "expand_more", "expand_less", "keyboard_arrow_down", "keyboard_arrow_up",
+        "open_in_new", "play_arrow", "restart_alt", "done_all", "ios_share",
+    )
+    val tailIcons = iconLines + setOf(
+        "share", "edit", "refresh", "check", "close", "download", "flag", "send", "mic",
+        "add", "history", "link", "photo", "image", "pause", "stop", "redo", "undo",
+        "delete", "visibility", "info", "done", "bookmark", "star", "reply",
+    )
+    val disclaimer = Regex("^(Gemini|ChatGPT)\\b.*\\bmake mistakes\\.?$", RegexOption.IGNORE_CASE)
+    val kept = t.lines().filter { line ->
+        val l = line.trim()
+        l !in iconLines && !disclaimer.matches(l)
+    }.toMutableList()
+    while (kept.isNotEmpty() && (kept.last().isBlank() || kept.last().trim() in tailIcons)) kept.removeAt(kept.lastIndex)
+    val s = kept.joinToString("\n")
+    val marks = listOf("Log in for more", "Sign up for free", "ChatGPT is AI", "Get smarter responses", "Stay logged out", "Sign in to connect", "Sign in", "Gemini is AI", "can make mistakes", "Gemini can make mistakes")
+    var cut = s.length
+    for (m in marks) { val i = s.indexOf(m, ignoreCase = true); if (i in 0 until cut) cut = i }
+    return s.substring(0, cut).trim()
 }
 
 /** AI-র উত্তর থেকে (শিরোনাম, বডি) আলাদা করে; বাড়তি চিহ্ন/প্রিফিক্স ছেঁটে ফেলে */
