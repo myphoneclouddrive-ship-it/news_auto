@@ -374,6 +374,22 @@ class SettingsViewModel(private val app: Application) : AndroidViewModel(app) {
     /** (সফল?, লেখা) */
     var csMsg by mutableStateOf<Pair<Boolean, String>?>(null)
 
+    // Worker মাঝে মাঝে অনুমোদিত অনুরোধের রেকর্ড অপেক্ষমাণ তালিকা থেকে মোছে না; অনুমোদন চাপলে
+    // "আগেই অনুমোদন হয়ে গেছে" বলে, তবু তালিকায় থেকে যায়। এমন অনুরোধ এই ফোনে মনে রেখে
+    // তালিকা থেকে বাদ দেওয়া হয় (ব্যালেন্সে কোনো বদল হয় না, শুধু দেখানো বন্ধ)।
+    private fun csDismissed(): Set<String> =
+        app.getSharedPreferences("cslot", android.content.Context.MODE_PRIVATE)
+            .getStringSet("dismissed", emptySet())?.toSet() ?: emptySet()
+
+    private fun csDismiss(req: WalletReq) {
+        val p = app.getSharedPreferences("cslot", android.content.Context.MODE_PRIVATE)
+        val s = (p.getStringSet("dismissed", emptySet()) ?: emptySet()).toMutableSet()
+        if (req.key.isNotBlank()) s.add("key:" + req.key)
+        if (req.trx.isNotBlank()) s.add("trx:" + req.trx.uppercase())
+        p.edit().putStringSet("dismissed", s).apply()
+        csItems = csItems.filter { it.key != req.key }
+    }
+
     /** Worker /cslot-get দিয়ে অ্যাডমিন কিনা জানা; অ্যাডমিন হলে অনুরোধের তালিকাও আনে */
     fun loadWallet() {
         viewModelScope.launch {
@@ -390,13 +406,14 @@ class SettingsViewModel(private val app: Application) : AndroidViewModel(app) {
             try {
                 val d = Worker.post(app, "/cslot-list", JSONObject(), 20000)
                 val a = d.optJSONArray("items") ?: JSONArray()
+                val dismissed = csDismissed()
                 csItems = List(a.length()) { i ->
                     val o = a.getJSONObject(i)
                     WalletReq(
                         key = o.optString("key"), email = o.optString("email"), amount = o.optDouble("amount", 0.0),
                         phone = o.optString("phone"), trx = o.optString("trx"), at = o.optLong("at", 0L),
                     )
-                }
+                }.filter { ("key:" + it.key) !in dismissed && ("trx:" + it.trx.uppercase()) !in dismissed }
             } catch (e: Exception) {
                 csMsg = false to (e.message ?: "তালিকা আনা যায়নি")
             } finally { csLoading = false }
@@ -412,7 +429,14 @@ class SettingsViewModel(private val app: Application) : AndroidViewModel(app) {
                 Worker.post(app, "/cslot-approve", JSONObject().put("key", req.key).put("ok", ok).put("amount", amount), 20000)
                 csMsg = true to (if (ok) "✅ অনুমোদন হয়েছে, ইউজারের ব্যালেন্সে যোগ হয়েছে।" else "✅ অনুরোধ বাতিল হয়েছে।")
             } catch (e: Exception) {
-                csMsg = false to ("⚠️ " + (e.message ?: "সমস্যা হয়েছে"))
+                val m = e.message ?: "সমস্যা হয়েছে"
+                if (m.contains("আগেই অনুমোদন") || m.contains("already", ignoreCase = true)) {
+                    // ব্যালেন্স আগেই যোগ হয়ে গেছে, শুধু অপেক্ষমাণ রেকর্ডটা আটকে আছে — তালিকা থেকে সরিয়ে মনে রাখি
+                    csDismiss(req)
+                    csMsg = true to "✅ এটা আগেই অনুমোদন হয়ে গেছে, তালিকা থেকে সরিয়ে দেওয়া হয়েছে।"
+                } else {
+                    csMsg = false to ("⚠️ " + m)
+                }
             } finally {
                 csBusyKey = null
                 csLoading = false
